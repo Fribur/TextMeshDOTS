@@ -76,7 +76,7 @@ void Layer2_float(float2 alpha, float4 color0, float4 color1, out float4 outColo
     color0.rgb *= color0.a;
     color1.rgb *= color1.a;
     outColor = lerp(color1, color0, alpha.x);
-    outColor.rgb /= outColor.a;
+	outColor.rgb = outColor.a > 0 ? outColor.rgb / outColor.a : 0;
 }
 // Face + 3 Outline
 void Layer4_float(float4 alpha, float4 color0, float4 color1, float4 color2, float4 color3, out float4 outColor)
@@ -87,7 +87,7 @@ void Layer4_float(float4 alpha, float4 color0, float4 color1, float4 color2, flo
     color2.rgb *= color2.a;
     color3.rgb *= color3.a;
     outColor = lerp(lerp(lerp(color3, color2, alpha.z), color1, alpha.y), color0, alpha.x);
-    outColor.rgb /= outColor.a;
+	outColor.rgb = outColor.a > 0 ? outColor.rgb / outColor.a : 0;
 }
 void Blend_float(float4 overlying, float4 underlying, out float4 colorOUT)
 {

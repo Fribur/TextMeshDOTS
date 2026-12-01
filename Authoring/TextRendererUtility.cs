@@ -17,12 +17,11 @@ namespace TextMeshDOTS
         /// </summary>     
         public static BlobAssetReference<LanguageBlob> BakeLanguage(FixedString128Bytes language)
         {
-            var blobBuilder = new BlobBuilder(Allocator.Temp);
+            var blobBuilder = new BlobBuilder(Allocator.Temp, 1024);
             ref LanguageBlob languageBlobRoot = ref blobBuilder.ConstructRoot<LanguageBlob>();
             blobBuilder.AllocateString(ref languageBlobRoot.langugage, ref language);
             var result = blobBuilder.CreateBlobAssetReference<LanguageBlob>(Allocator.Persistent);
             blobBuilder.Dispose();
-            languageBlobRoot = result.Value;
             return result;
         }
 

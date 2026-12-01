@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -11,8 +12,7 @@ namespace TextMeshDOTS
     /// <summary>
     /// A Burst-compatible string type that wraps a DynamicBuffer of bytes
     /// </summary>
-    public struct CalliString :
-        INativeList<byte>,
+    public struct CalliString : INativeList<byte>,
             IUTF8Bytes,
             IComparable<string>,
             IEquatable<string>,
@@ -20,6 +20,8 @@ namespace TextMeshDOTS
             IEquatable<CalliString>,
             IComparable<NativeText>,
             IEquatable<NativeText>,
+            IComparable<UnsafeText>,
+            IEquatable<UnsafeText>,
             IComparable<FixedString32Bytes>,
             IEquatable<FixedString32Bytes>,
             IComparable<FixedString64Bytes>,
@@ -130,8 +132,18 @@ namespace TextMeshDOTS
         /// <returns>Always true.</returns>
         public bool TryResize(int newLength, NativeArrayOptions clearOptions = NativeArrayOptions.ClearMemory)
         {
-            Length = newLength;
+            if (newLength < 0)
+                return false;
+            var oldLength = Length;
+            Length        = newLength;
+            if (clearOptions == NativeArrayOptions.ClearMemory && newLength > oldLength)
+                m_stringBuffer.AsNativeArray().GetSubArray(oldLength, newLength - oldLength).AsSpan().Clear();
             return true;
+        }
+
+        public static implicit operator CalliString(DynamicBuffer<CalliByte> buffer)
+        {
+            return new CalliString(buffer);
         }
 
         /// <summary>
@@ -243,85 +255,105 @@ namespace TextMeshDOTS
             return new Enumerator(this);
         }
 
-        public bool Equals(string other)
+        public unsafe bool Equals(string other)
         {
-            throw new NotImplementedException();
+            int          alen = Length;
+            int          blen = other.Length;
+            byte*        aptr = (byte*)m_stringBuffer.GetUnsafeReadOnlyPtr();
+            fixed (char* bptr = other)
+            {
+                return UTF8ArrayUnsafeUtility.StrCmp(aptr, alen, bptr, blen) == 0;
+            }
         }
 
         public bool Equals(NativeText other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
+        }
+
+        public bool Equals(UnsafeText other)
+        {
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(CalliString other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(FixedString32Bytes other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(FixedString64Bytes other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(FixedString128Bytes other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(FixedString512Bytes other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public bool Equals(FixedString4096Bytes other)
         {
-            throw new NotImplementedException();
+            return Length == other.Length && CompareTo(other) == 0;
         }
 
         public int CompareTo(string other)
         {
-            throw new NotImplementedException();
+            return ToString().CompareTo(other);
         }
 
         public int CompareTo(NativeText other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
+        }
+
+        public int CompareTo(UnsafeText other)
+        {
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(CalliString other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(FixedString32Bytes other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(FixedString64Bytes other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(FixedString128Bytes other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(FixedString512Bytes other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
         }
 
         public int CompareTo(FixedString4096Bytes other)
         {
-            throw new NotImplementedException();
+            return FixedStringMethods.CompareTo(ref this, other);
+        }
+
+        public override string ToString()
+        {
+            return FixedStringMethods.ConvertToString(ref this);
         }
     }
 }
-

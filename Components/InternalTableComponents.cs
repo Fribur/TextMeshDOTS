@@ -20,8 +20,8 @@ namespace TextMeshDOTS
         public NativeList<Face>                 faces;
         public NativeArray<UnsafeList<Font>>    perThreadFontCaches;
         public NativeHashMap<FontLookupKey, int> fontLookupKeyToFaceIndexMap;
-        //variable fonts got names instances. create FontAssetRef for each instance,
-        //and map it to index of named instance in face. Use this to lookup instance profile via FontAssetRef
+        //variable fonts got names instances. create FontLookupKey for each instance,
+        //and map it to index of named instance in face. Use this to lookup instance profile via FontLookupKey
         public NativeHashMap<FontLookupKey, int> fontLookupKeyToNamedVariationIndexMap;
         public NativeList<FontLookupKey>         fontLookupKeys;
         public bool useSlug;
@@ -152,7 +152,7 @@ namespace TextMeshDOTS
 
         public VariableProfile(NativeList<AxisInfo> axisInfos)
         {
-            variations=new FixedList64Bytes<Variation>();
+            variations = new FixedList64Bytes<Variation>();
             for (int i = 0, ii = axisInfos.Length; i < ii; i++)
             {
                 var axisInfo = axisInfos[i];
@@ -235,8 +235,6 @@ namespace TextMeshDOTS
         SDF16 = 1,
         Bitmap8888 = 2,
     }
-
-    //
     internal enum GlyphEntryIDFlags : byte
     {
         SDF8NormalSize = 0,
@@ -349,16 +347,25 @@ namespace TextMeshDOTS
         /// Will also be used to determine which atlas is dirty in DispatchGlyphsSystem.Write
         /// </summary>
         /// <param name="glyphEntryID"></param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void EncodeGlyphEntryIDFlags(in Key key, ref uint glyphEntryID)
         {
             uint topBits = key.format == RenderFormat.Bitmap8888 ? 3 : (uint)key.textureSize;
             Bits.SetBits(ref glyphEntryID, 30, 2, topBits);
         }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static GlyphEntryIDFlags DecodeGlyphEntryIDFlags(uint glyphEntryID)
         {
             return (GlyphEntryIDFlags)(glyphEntryID >> 30);
+        }
+        public static RenderFormat GetFormatGlyphFromEntryID(uint glyphEntryID)
+        {
+            return DecodeGlyphEntryIDFlags(glyphEntryID) switch
+            {
+                GlyphEntryIDFlags.SDF8NormalSize => RenderFormat.SDF8,
+                GlyphEntryIDFlags.SDF16BigSize => RenderFormat.SDF16,
+                GlyphEntryIDFlags.SDF16MassiveSize => RenderFormat.SDF16,
+                GlyphEntryIDFlags.Bitmap8888 => RenderFormat.Bitmap8888,
+                _ => RenderFormat.SDF8,
+            };
         }
 
         public JobHandle TryDispose(JobHandle inputDeps)
@@ -439,7 +446,7 @@ namespace TextMeshDOTS
 
         public bool TryAllocateNoNewSlice(uint glyphEntryId, short width, short height, out short x, out short y, out short z)
         {
-            var format = (RenderFormat)Bits.GetBits(glyphEntryId, 30, 2);
+            var format = GlyphTable.GetFormatGlyphFromEntryID(glyphEntryId);
             var shelves = sdf8Shelves;
             if (format == RenderFormat.SDF16)
                 shelves = sdf16Shelves;
@@ -608,7 +615,7 @@ namespace TextMeshDOTS
 
         public void Allocate(uint glyphEntryId, short width, short height, out short x, out short y, out short z)
         {
-            var format  = (RenderFormat)Bits.GetBits(glyphEntryId, 30, 2);
+            var format = GlyphTable.GetFormatGlyphFromEntryID(glyphEntryId);
             var shelves = sdf8Shelves;
             if (format == RenderFormat.SDF16)
                 shelves = sdf16Shelves;
@@ -791,7 +798,7 @@ namespace TextMeshDOTS
         }
         public void Free(uint glyphEntryId, short width, short height, short x, short y, short z)
         {
-            var format  = (RenderFormat)Bits.GetBits(glyphEntryId, 30, 2);
+            var format = GlyphTable.GetFormatGlyphFromEntryID(glyphEntryId);
             var shelves = sdf8Shelves;
             if (format == RenderFormat.SDF16)
                 shelves = sdf16Shelves;

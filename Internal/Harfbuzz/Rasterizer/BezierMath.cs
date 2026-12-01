@@ -51,7 +51,6 @@ namespace TextMeshDOTS.HarfBuzz.Rasterizer
             return (math.abs(x - y) <= tolerance);
         }
 
-
         /// <summary>Finds the magnitude of the cross product of two vectors (if we pretend they're in three dimensions) </summary>
         /// <param name="a">First vector</param>
         /// <param name="b">Second vector</param>
@@ -174,7 +173,7 @@ namespace TextMeshDOTS.HarfBuzz.Rasterizer
             var p3 = edge.end_pos;
             edge.edge_type = SDFEdgeType.LINE;
 
-            var dev1 =2 * p0 - 3 * p1 + p3;
+            var dev1 = 2 * p0 - 3 * p1 + p3;
             var dev2 = p0 - 3 * p2 + 2 * p3;
             var devsq1 = math.dot(dev1, dev1);
             var devsq2 = math.dot(dev2, dev2);
@@ -348,8 +347,9 @@ namespace TextMeshDOTS.HarfBuzz.Rasterizer
             if (math.any(h > float2.zero))
             {
                 float2 g = math.sqrt(math.abs(h));
-                float2 t1 = math.clamp((-b - g) / a, 0.0f, 1.0f); float2 s1 = 1.0f - t1;
-                float2 t2 = math.clamp((-b + g) / a, 0.0f, 1.0f); float2 s2 = 1.0f - t2;
+                float2 q  = -(b + math.select(1f, -1f, b < 0f) * g);
+                float2 t1 = math.clamp(q / a, 0.0f, 1.0f); float2 s1 = 1.0f - t1;
+                float2 t2 = math.clamp(c / q, 0.0f, 1.0f); float2 s2 = 1.0f - t2;
                 float2 q1 = s1 * s1 * s1 * p0 + 3.0f * s1 * s1 * t1 * p1 + 3.0f * s1 * t1 * t1 * p2 + t1 * t1 * t1 * p3;
                 float2 q2 = s2 * s2 * s2 * p0 + 3.0f * s2 * s2 * t2 * p1 + 3.0f * s2 * t2 * t2 * p2 + t2 * t2 * t2 * p3;
 

@@ -14,11 +14,9 @@ namespace TextMeshDOTS
     /// </summary>
     public struct TextBaseConfiguration : IComponentData
     {
-        ///// <summary>The hash code of the font's family name, which can be computed using TypeHash.FNV1A64<T>()
-        ///// Do NOT use the managed string version to compute the hash!
-        ///// </summary>
-        //not used right now
-        //public ulong defaultFontFamilyHash;        
+/// <summary>The hash code of the font's family name using a custom hash function.
+        /// Use SetFamily() to set this value.
+        /// </summary>
         public int defaultFontFamilyHash;
 
         /// <summary>
@@ -117,13 +115,18 @@ namespace TextMeshDOTS
         }
 
         /// <summary>
-        /// Enable word wrapping
+        /// Enable word wrapping. Word wrapping is controlled by the maxLineWidth value, and this property can overwrite that value.
         /// </summary>
         public bool wordWrap
         {
-            get => Bits.GetBit(packed, 31);
-            set => Bits.SetBit(ref packed, 31, value);
+            get => maxLineWidth < float.MaxValue && maxLineWidth > 0f;
+            set => maxLineWidth = math.select(float.MaxValue, maxLineWidth, value);
         }
+
+        /// <summary>
+        /// Sets the defaultFontFamilyHash by computing the hash of the passed in fontFamily string
+        /// </summary>
+        /// <param name="fontFamily"></param>
         public void SetFamily(FixedString128Bytes fontFamily)
         {
             defaultFontFamilyHash = TextHelper.GetHashCodeCaseInsensitive(fontFamily);
@@ -138,8 +141,8 @@ namespace TextMeshDOTS
         Center,
         Right,
         Justified,
-        Flush,
-        Geometry
+        //Flush,
+        //Geometry
     }
 
     /// <summary>

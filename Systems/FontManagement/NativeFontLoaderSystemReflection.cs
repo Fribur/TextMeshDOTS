@@ -10,8 +10,9 @@ using Unity.Entities;
 using Unity.Jobs.LowLevel.Unsafe;
 using Unity.Scenes;
 using UnityEngine;
-using UnityEngine.Assemblies;
+#if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Networking;
+#endif
 using UnityEngine.TextCore.LowLevel;
 
 using Font = TextMeshDOTS.HarfBuzz.Font;
