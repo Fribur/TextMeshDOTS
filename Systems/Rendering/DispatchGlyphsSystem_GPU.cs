@@ -92,10 +92,10 @@ namespace TextMeshDOTS
             m_copyBytesShader = Resources.Load<ComputeShader>("CopyBytes");
 
             m_hbGpuAtlasBufferID = shbGpuAtlasBufferID;
-            broker.InitializePersistentBuffer(m_hbGpuAtlasBufferID, 1024 * 1024, 8, GraphicsBuffer.Target.Structured, m_copyBytesShader);
+            broker.InitializePersistentBuffer(m_hbGpuAtlasBufferID, 1024 * 1024, (uint)UnsafeUtility.SizeOf<int2>(), GraphicsBuffer.Target.Structured, m_copyBytesShader);
 
             m_hbGpuAtlasUploadID = sHbGpuAtlasUploadID;
-            broker.InitializeUploadPool(m_hbGpuAtlasUploadID, 8, GraphicsBuffer.Target.Structured);
+            broker.InitializeUploadPool(m_hbGpuAtlasUploadID, (uint)UnsafeUtility.SizeOf<int2>(), GraphicsBuffer.Target.Structured);
 
             m_glyphIndexBufferID = sGlyphIndexBufferID;
             broker.InitializePersistentBuffer(m_glyphIndexBufferID, 1024 * 16 * 128, 4, GraphicsBuffer.Target.Raw, m_copyBytesShader);
@@ -256,7 +256,7 @@ namespace TextMeshDOTS
                 var uploadBuffer = broker.GetUploadBuffer(m_glyphIndexUploadID, (uint)(glyphCount * UnsafeUtility.SizeOf<RenderGlyph>() / 4));
                 var uploadArray = uploadBuffer.LockBufferForWrite<RenderGlyph>(0, glyphCount);
                 var captureCount = collected.glyphsToUpload.Length;
-                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint3UploadID, (uint)captureCount * 3);
+                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint3UploadID, (uint)captureCount * ((uint)UnsafeUtility.SizeOf<uint3>() / 4));
                 var uploadMetaArray = uploadMetaBuffer.LockBufferForWrite<uint3>(0, captureCount);
 
                 // WriteRenderGlyphsToGpuJob_GPU must wait for encoding to complete (blobOffset is set in GlyphTable.Entry)
@@ -284,11 +284,12 @@ namespace TextMeshDOTS
             if (written.encodedBlobsTemp.IsCreated  && written.encodedBlobsTemp.Length > 0)
             {
                 // 1. Calculate uploadTexelCount based on the actual encoded bytes, NOT maxDestOffset
-                uint uploadTexelCount = (uint)(written.encodedBlobsTemp.Length + 7) / 8;
+                // Pool elements are 8 bytes (StructuredBuffer<int2>); pad the byte count up to a texel boundary
+                uint uploadTexelCount = (uint)(written.encodedBlobsTemp.Length + 7) / (uint)UnsafeUtility.SizeOf<int2>();
                 var uploadBuffer = written.broker.GetUploadBuffer(m_hbGpuAtlasUploadID, uploadTexelCount);
-                var uploadArray = uploadBuffer.LockBufferForWrite<byte>(0, (int)uploadTexelCount * 8);
+                var uploadArray = uploadBuffer.LockBufferForWrite<byte>(0, (int)uploadTexelCount * (int)UnsafeUtility.SizeOf<int2>());
 
-                var uploadMetaBuffer = written.broker.GetUploadBuffer(m_metaUint3UploadID, (uint)written.blobMetaTemp.Length * 3);
+                var uploadMetaBuffer = written.broker.GetUploadBuffer(m_metaUint3UploadID, (uint)written.blobMetaTemp.Length * ((uint)UnsafeUtility.SizeOf<uint3>() / 4));
                 var uploadMetaArray = uploadMetaBuffer.LockBufferForWrite<uint3>(0, written.blobMetaTemp.Length);
 
                 for (int i = 0; i < written.blobMetaTemp.Length; i++)
@@ -308,7 +309,8 @@ namespace TextMeshDOTS
 
                 // Copy to persistent buffer
                 var glyphGpuTable = SystemAPI.GetSingleton<GlyphGpuTable>();
-                var persistentHbGpuAtlasBuffer = written.broker.GetPersistentBuffer(m_hbGpuAtlasBufferID, glyphGpuTable.bufferSizeHbGpuAtlas.Value / 8);
+                // bufferSizeHbGpuAtlas is tracked in bytes; _hbGpuAtlas is a Structured buffer whose elements are 8 bytes (HLSL: StructuredBuffer<int2>)
+                var persistentHbGpuAtlasBuffer = written.broker.GetPersistentBuffer(m_hbGpuAtlasBufferID, glyphGpuTable.bufferSizeHbGpuAtlas.Value / (uint)UnsafeUtility.SizeOf<int2>());
 
                 m_uploadHbGpuAtlasShader.SetBuffer(0, _dst, persistentHbGpuAtlasBuffer);
                 m_uploadHbGpuAtlasShader.SetBuffer(0, _src, uploadBuffer);
@@ -333,7 +335,7 @@ namespace TextMeshDOTS
                 written.glyphUploadMetaBuffer.UnlockBufferAfterWrite<uint3>(written.glyphUploadMetaBufferWriteCount);
                 written.glyphUploadBuffer.UnlockBufferAfterWrite<RenderGlyph>(written.glyphUploadBufferWriteCount);
 
-                var persistentGlyphIndexBuffer = written.broker.GetPersistentBuffer(m_glyphIndexBufferID, glyphGpuTable.bufferSize.Value * 128 / 4);
+                var persistentGlyphIndexBuffer = written.broker.GetPersistentBuffer(m_glyphIndexBufferID, glyphGpuTable.bufferSize.Value * (uint)(UnsafeUtility.SizeOf<RenderGlyph>() / 4));
 
                 m_uploadGlyphsShader.SetBuffer(0, _dst, persistentGlyphIndexBuffer);
                 m_uploadGlyphsShader.SetBuffer(0, _src, written.glyphUploadBuffer);

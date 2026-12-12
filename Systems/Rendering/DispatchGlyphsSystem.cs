@@ -292,9 +292,10 @@ namespace TextMeshDOTS
                     writeState.isBitmapDirty = true;
                 }
 
+                // m_pixelUploadID is a Raw pool: Raw elements are always 4 bytes, so bytes / 4 gives the element count
                 var uploadBuffer = broker.GetUploadBuffer(m_pixelUploadID, (uint)collected.pixelBytesCount.Value / 4);
                 var uploadArray = uploadBuffer.LockBufferForWrite<byte>(0, collected.pixelBytesCount.Value);
-                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint4UploadID, (uint)collected.addToAtlas.Length * 4);
+                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint4UploadID, (uint)collected.addToAtlas.Length * ((uint)UnsafeUtility.SizeOf<uint4>() / 4));
                 var uploadMetaArray = uploadMetaBuffer.LockBufferForWrite<uint4>(0, collected.addToAtlas.Length);
 
                 rasterizeJh = new RasterizeJob
@@ -321,7 +322,7 @@ namespace TextMeshDOTS
                 var uploadBuffer = broker.GetUploadBuffer(m_glyphUploadID, (uint)(glyphCount * UnsafeUtility.SizeOf<RenderGlyph>() / 4));
                 var uploadArray = uploadBuffer.LockBufferForWrite<RenderGlyph>(0, glyphCount);
                 var captureCount = collected.glyphsToUpload.Length;
-                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint3UploadID, (uint)captureCount * 3);
+                var uploadMetaBuffer = broker.GetUploadBuffer(m_metaUint3UploadID, (uint)captureCount * ((uint)UnsafeUtility.SizeOf<uint3>() / 4));
                 var uploadMetaArray = uploadMetaBuffer.LockBufferForWrite<uint3>(0, captureCount);
 
                 uploadGlyphsJh = new WriteRenderGlyphsToGpuJob
@@ -380,7 +381,7 @@ namespace TextMeshDOTS
                 written.glyphUploadMetaBuffer.UnlockBufferAfterWrite<uint3>(written.glyphUploadMetaBufferWriteCount);
                 written.glyphUploadBuffer.UnlockBufferAfterWrite<RenderGlyph>(written.glyphUploadBufferWriteCount);
 
-                var persistentBuffer = written.broker.GetPersistentBuffer(m_glyphBufferID, glyphGpuTable.bufferSize.Value);
+                var persistentBuffer = written.broker.GetPersistentBuffer(m_glyphBufferID, glyphGpuTable.bufferSize.Value * (uint)(UnsafeUtility.SizeOf<RenderGlyph>() / 4));
                 m_uploadGlyphsShader.SetBuffer(0, _dst, persistentBuffer);
                 m_uploadGlyphsShader.SetBuffer(0, _src, written.glyphUploadBuffer);
                 m_uploadGlyphsShader.SetBuffer(0, _meta, written.glyphUploadMetaBuffer);
